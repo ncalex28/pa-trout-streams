@@ -20,11 +20,15 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-s
 h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
 h1{font-size:clamp(24px,3.2vw,32px)}h2{font-size:clamp(26px,3.4vw,36px)}
 .band{padding:clamp(18px,3vw,34px) max(4vw,16px)}
+#top{position:relative;background:var(--hem);overflow:hidden}
+#top>header,#top>#ctl{position:relative;background:transparent!important}
+#spots{position:absolute;top:0;right:0;width:46%;height:100%;pointer-events:none;-webkit-mask-image:radial-gradient(ellipse 100% 115% at 100% 0%,#000 0%,#000 30%,transparent 78%);mask-image:radial-gradient(ellipse 100% 115% at 100% 0%,#000 0%,#000 30%,transparent 78%)}
+@media(max-width:600px){#spots{width:60%;opacity:.45}}
 header{background:var(--hem);color:var(--hemInk)}
 header{padding-block:10px!important}
 header p{margin:.3em 0 0;max-width:90ch;color:#c9d6cf;font-size:15px}
 .hbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
-#hide{font:600 15px Barlow,sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid #3d5c55;background:transparent;color:#c9d6cf;cursor:pointer;flex:none}
+#hide{font:600 15px Barlow,sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid #3d5c55;background:#12302bd9;color:#c9d6cf;cursor:pointer;flex:none}
 #hide::after{content:" ▴"}body.col #hide::after{content:" ▾"}
 body.col #intro,body.col #ctl{display:none}
 body.col #mapbox{height:min(82vh,900px)}
@@ -47,7 +51,7 @@ input[type=range]:disabled{opacity:.4}
 .seg{display:flex;border:1px solid #3d5c55;border-radius:8px;overflow:hidden}
 .seg button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border:0;background:transparent;color:#c9d6cf;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--acc);color:#1d0f06}
-.chk{flex-direction:row!important;align-items:center;min-height:44px;gap:8px!important;font-size:15px!important}
+.chk{flex-direction:row!important;align-items:center;min-height:44px;gap:8px!important;font-size:15px!important;background:#12302bd9;border-radius:8px;padding:0 10px}
 .chk input{width:20px;height:20px;accent-color:var(--acc)}
 #mapbox{position:relative;height:min(70vh,760px);min-height:400px}
 #map{position:absolute;inset:0;background:light-dark(#dfeaf0,#0b1418)}
@@ -101,6 +105,7 @@ td small{color:var(--mute);display:block;font-size:13px}
 </style>
 </head>
 <body>
+<div id="top"><canvas id="spots" aria-hidden="true"></canvas>
 <header class="band"><div class="wrap">
 <div class="hbar"><h1>Pennsylvania trout streams</h1><button id="hide" type="button" aria-expanded="true" aria-controls="ctl">Hide controls</button></div>
 <p id="intro">Every Fish &amp; Boat Commission trout section in the state, with the public land it runs through. Markers are split in thirds: <b>brook</b>, <b>rainbow</b> and <b>brown</b> trout where wild populations are recorded. Enter your ZIP code to measure distance from home. </p><p id="load"></p>
@@ -123,6 +128,7 @@ td small{color:var(--mute);display:block;font-size:13px}
  <label for="regf">Regulation
   <select id="regf"><option value="">Any</option></select></label>
  <label for="q">Search stream or county<input id="q" type="search" placeholder="e.g. Loyalhanna"></label>
+</div>
 </div>
 <div id="mapbox"><div id="map"></div><div id="legend"></div><div id="status"></div></div>
 <section class="band"><div class="wrap">
@@ -356,6 +362,21 @@ async function select(i,fly,at){
  L.polyline(LINES[i],{renderer:selR,pane:"selp",color:"#e8743b",weight:5,opacity:1,interactive:false}).addTo(selLayer);
 }
 map.on("popupclose",()=>selLayer.clearLayers());
+
+/* ---- header spots (brook trout) ---- */
+function drawSpots(){
+ const cv=$("spots"),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+ const d=window.devicePixelRatio||1;cv.width=Math.round(w*d);cv.height=Math.round(h*d);
+ const c=cv.getContext("2d");c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);
+ let s=11;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+ const small=h<90,sc=small?.7:1,minD=small?13:17,pts=[];
+ for(let i=0,n=Math.min(1600,w*h/40);i<n;i++){const x=rnd()*w,y=rnd()*h;if(pts.every(p=>Math.hypot(p[0]-x,p[1]-y)>minD))pts.push([x,y])}
+ for(const [x,y] of pts){
+  if(rnd()<.26){const r=(3+rnd()*1.2)*sc;c.fillStyle="#3d93dd";c.beginPath();c.arc(x,y,r*2.15,0,6.283);c.fill();c.fillStyle="#d8202a";c.beginPath();c.arc(x,y,r,0,6.283);c.fill()}
+  else{c.fillStyle="#d9a21f";c.beginPath();c.ellipse(x,y,(3+rnd()*1.6)*sc,(2.2+rnd()*1.4)*sc,rnd()*3.14,0,6.283);c.fill()}
+ }
+}
+const spotsRO=new ResizeObserver(drawSpots);spotsRO.observe($("top"));
 
 /* ---- controls ---- */
 const setCol=c=>{document.body.classList.toggle("col",c);$("hide").textContent=c?"Show controls":"Hide controls";$("hide").setAttribute("aria-expanded",!c);setTimeout(()=>map.invalidateSize(),50)};
