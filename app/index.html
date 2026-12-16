@@ -117,15 +117,13 @@ td small{color:var(--mute);display:block;font-size:13px}
 /* ---- offline app additions ---- */
 #top{padding-top:env(safe-area-inset-top)}
 header,#ctl,.band{padding-left:max(4vw,16px,env(safe-area-inset-left));padding-right:max(4vw,16px,env(safe-area-inset-right))}
-#gps{position:absolute;top:10px;right:10px;z-index:600;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-#locbtn{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px 0 12px;border-radius:22px;border:2px solid #fff;background:#12302b;color:#eef3e8;cursor:pointer;box-shadow:0 2px 8px #0005;display:flex;align-items:center;gap:8px}
-#locbtn::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}
-#locbtn[data-s=on]{background:#1a73e8}#locbtn[data-s=on]::before{background:#fff;border-color:#fff}
+#gps{position:absolute;top:10px;right:10px;z-index:600}
+#locbtn{width:44px;height:44px;padding:0;border-radius:50%;border:0;background:#fff;cursor:pointer;box-shadow:0 1px 6px #0006;display:grid;place-items:center}
+#locbtn::before{content:"";width:18px;height:18px;border-radius:50%;box-sizing:border-box;border:3px solid #1a73e8;background:transparent}
+#locbtn[data-s=on]::before,#locbtn[data-s=free]::before{background:#1a73e8;border-color:#1a73e8}
+#locbtn[data-s=on]{box-shadow:0 0 0 2px #1a73e8,0 1px 6px #0006}
 #locbtn[data-s=wait]::before{border-style:dashed;animation:spin 1.2s linear infinite}
-#locbtn[data-s=free]{background:#fff;color:#1a73e8;border-color:#1a73e8}
 @keyframes spin{to{transform:rotate(360deg)}}
-#gpsinfo{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:4px 10px;font-size:13px;max-width:230px;text-align:right}
-#gpsinfo:empty,#gpsinfo[hidden]{display:none}
 .me{background:#1a73e8;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0003,0 1px 6px #0006}
 .meacc{fill:#1a73e8;fill-opacity:.12;stroke:#1a73e8;stroke-opacity:.5;stroke-width:1}
 .pop .go{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -168,7 +166,7 @@ header,#ctl,.band{padding-left:max(4vw,16px,env(safe-area-inset-left));padding-r
  <label for="q">Search stream or county<input id="q" type="search" placeholder="e.g. Loyalhanna"></label>
 </div>
 </div>
-<div id="mapbox"><div id="map"></div><div id="gps"><button id="locbtn" type="button" data-s="off" aria-pressed="false">My location</button><div id="gpsinfo" aria-live="polite"></div></div><div id="legend"><button id="legbtn" type="button" aria-expanded="true" aria-controls="legbody">Legend</button><div id="legbody"></div></div><div id="status"></div></div>
+<div id="mapbox"><div id="map"></div><div id="gps"><button id="locbtn" type="button" data-s="off" aria-pressed="false" aria-label="Show my location"></button></div><div id="legend"><button id="legbtn" type="button" aria-expanded="true" aria-controls="legbody">Legend</button><div id="legbody"></div></div><div id="status"></div></div>
 <section class="band"><div class="wrap">
  <div id="figs"></div>
  <div class="thead"><h2 id="th2">Sections</h2><span id="cnt" class="notes"></span></div>
@@ -342,10 +340,8 @@ async function drawLines(){
 map.on("zoomend",()=>{const rad=radiusFor(map.getZoom());markers.forEach((m,i)=>{m._radius=rad*(st.color==="sp"&&!R[i].sp?.65:1);if(map.hasLayer(m))m.redraw()});if(st.view==="lines"){const w=map.getZoom()<9?2:map.getZoom()<11?3:4;lineLayer.eachLayer(l=>l.setStyle({weight:w}))}});
 
 /* ---- public land ---- */
-let LANDS=null;
 function ensureLands(){
  if(!landsP)landsP=getJSON("lands.json").then(polys=>{
-  LANDS=polys.map(p=>{let a=180,b=90,c=-180,d=-90;for(const poly of p)for(const [x,y] of poly[0]){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}return {p,bb:[a,b,c,d]}});
   polys.forEach((p,i)=>{const [t,n]=D.lands[i];const col=LANDT[t][1];
    L.polygon(p.map(poly=>poly.map(r=>r.map(([x,y])=>[y,x]))),{renderer:landR,pane:"lands",color:col,weight:1,opacity:.7,fillColor:col,fillOpacity:.22,interactive:true})
     .bindTooltip(`${esc(n)} <small>(${LANDT[t][0]})</small>`,{sticky:true}).addTo(landLayer)});
@@ -423,54 +419,32 @@ map.on("popupclose",()=>selLayer.clearLayers());
 let fix=null,watchId=null,follow=false;
 const meM=L.marker([0,0],{icon:L.divIcon({className:"me",iconSize:[20,20]}),interactive:false,zIndexOffset:2000,keyboard:false});
 const meC=L.circle([0,0],{radius:1,className:"meacc",interactive:false,renderer:selR,pane:"selp"});
-const locState=s=>{$("locbtn").dataset.s=s;$("locbtn").setAttribute("aria-pressed",s!=="off");$("locbtn").textContent={off:"My location",wait:"Finding you…",on:"Following you",free:"Re-centre"}[s]};
-const ringIn=(ring,x,y)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,yi]=ring[i],[xj,yj]=ring[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
-function landAt(ll){
- if(!LANDS)return null;const [y,x]=ll,hits=[];
- LANDS.forEach((L_,i)=>{const b=L_.bb;if(x<b[0]||x>b[2]||y<b[1]||y>b[3])return;
-  if(L_.p.some(poly=>ringIn(poly[0],x,y)&&!poly.slice(1).some(h=>ringIn(h,x,y))))hits.push(i)});
- return hits;
-}
-function nearestSection(ll){
- const k=Math.cos(ll[0]*Math.PI/180),pool=(shown.length?shown:R);
- const cand=pool.map(r=>{const dy=r.lat-ll[0],dx=(r.lon-ll[1])*k;return [dy*dy+dx*dx,r]}).sort((a,b)=>a[0]-b[0]).slice(0,25);
- let best=null;for(const [,r] of cand){const n=nearestOn(r,ll);if(!best||n.d<best.n.d)best={r,n}}
- return best;
-}
-let infoT=0;
-function gpsInfo(force){
- if(!fix){$("gpsinfo").innerHTML="";return}
- const now=Date.now();if(!force&&now-infoT<3000)return;infoT=now;
- const acc=fix.acc<1000?`±${Math.round(fix.acc*3.28)} ft`:`±${(fix.acc/1609).toFixed(1)} mi`;
- const lands=landAt(fix.ll),ns=nearestSection(fix.ll);
- const on=lands==null?"":lands.length?`On ${[...new Set(lands.map(i=>D.lands[i][1]))].map(esc).join(", ")}`:"Not on mapped public land";
- $("gpsinfo").innerHTML=`${acc}${on?`<br>${on}`:""}${ns?`<br><button type="button" id="nearbtn" class="linkish" style="font:inherit;color:var(--acc);background:none;border:0;padding:4px 0;cursor:pointer;text-align:right">Nearest: ${esc(ns.r.name)}, ${fmtMi(ns.n.d)}</button>`:""}`;
- if(ns)$("nearbtn").onclick=()=>{follow=false;locState("free");select(ns.r.i,true,L.latLng(ns.n.ll))};
-}
+const LOCLAB={off:"Show my location",wait:"Finding your location",on:"Following your location (tap to stop)",free:"Re-centre on my location"};
+const locState=s=>{const b=$("locbtn");b.dataset.s=s;b.setAttribute("aria-pressed",s!=="off");b.setAttribute("aria-label",LOCLAB[s]);b.title=LOCLAB[s]};
+const gpsMsg=t=>{$("status").textContent=t};
 function gpsErr(e){
- const msg=e.code===1?"Location is blocked. Allow location for this app in your phone's settings.":e.code===3?"Still looking for a GPS fix…":"Can't get a GPS fix here yet.";
- $("gpsinfo").textContent=msg;if(e.code===1)stopGPS(true);
+ if(e.code===1){gpsMsg("Location is blocked: allow it in your phone's settings");stopGPS()}
+ else if(!fix)gpsMsg("Looking for GPS… outdoors works best");
 }
 function onFix(p){
  const first=!fix;fix={ll:[p.coords.latitude,p.coords.longitude],acc:p.coords.accuracy,t:p.timestamp};
  meM.setLatLng(fix.ll).addTo(map);meC.setLatLng(fix.ll).setRadius(fix.acc).addTo(map);
- if(first){locState("on");follow=true;map.setView(fix.ll,Math.max(map.getZoom(),13))}
+ if(first){locState("on");follow=true;gpsMsg(`${shown.length.toLocaleString()} sections shown`);map.setView(fix.ll,Math.max(map.getZoom(),13))}
  else if(follow)map.panTo(fix.ll,{animate:true});
- gpsInfo(first);
 }
 function startGPS(){
- if(!("geolocation" in navigator)||!window.isSecureContext){$("gpsinfo").textContent="GPS needs the app to be opened from its https address.";return}
- locState("wait");$("gpsinfo").textContent="Looking for GPS… outdoors works best.";
+ if(!("geolocation" in navigator)||!window.isSecureContext){gpsMsg("GPS needs the app's https address");return}
+ locState("wait");
  watchId=navigator.geolocation.watchPosition(onFix,gpsErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
 }
-function stopGPS(keepMsg){
+function stopGPS(){
  if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;fix=null;follow=false;
- map.removeLayer(meM);map.removeLayer(meC);locState("off");if(!keepMsg)$("gpsinfo").textContent="";
+ map.removeLayer(meM);map.removeLayer(meC);locState("off");
 }
 $("locbtn").onclick=()=>{const s=$("locbtn").dataset.s;
  if(s==="off")startGPS();else if(s==="free"&&fix){follow=true;locState("on");map.setView(fix.ll,Math.max(map.getZoom(),13))}else stopGPS()};
 map.on("dragstart",()=>{if(follow){follow=false;locState("free")}});
-map.on("popupopen",()=>$("gpsinfo").hidden=true);map.on("popupclose",()=>$("gpsinfo").hidden=false);
+locState("off");
 L.DomEvent.disableClickPropagation($("gps"));
 $("gpshome").onclick=()=>{
  setPicking(false);

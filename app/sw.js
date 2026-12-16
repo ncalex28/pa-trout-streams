@@ -1,6 +1,6 @@
 /* Offline cache for the PA trout app. Bump VERSION whenever any file below changes,
    so phones fetch the new copy the next time they have signal. */
-const VERSION = "trout-v2";
+const VERSION = "trout-v3";
 const FILES = [
   "./", "index.html", "manifest.webmanifest",
   "base.json", "data.json", "lands.json", "lines.json", "zips.json",
