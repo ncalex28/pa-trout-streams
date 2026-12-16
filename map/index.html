@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pennsylvania trout streams</title>
-<meta name="claude:search" content="Interactive map and sortable table of every Pennsylvania trout stream section. Enter a ZIP code to measure distance from home, colour markers by trout species, designation, regulation, distance, public frontage, length or watershed, and switch between dots and the streams' actual courses. State parks, game lands, state forests and local parks are shaded to show public access. A fishing atlas or stream finder.">
+<meta name="claude:search" content="Interactive map and sortable table of every Pennsylvania trout stream section. Enter a ZIP code or pick a spot on the map to measure distance from home, colour markers by trout species, designation, regulation, distance, public frontage, length or watershed, and switch between dots and the streams' actual courses. State parks, game lands, state forests and local parks are shaded to show public access. A fishing atlas or stream finder.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -44,6 +44,8 @@ input[type=range]:disabled{opacity:.4}
 .row2{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .btn{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#1d0f06;cursor:pointer}
 .btn.ghost{background:transparent;color:#c9d6cf;border-color:#3d5c55}
+#map.picking,#map.picking .leaflet-interactive{cursor:crosshair!important}
+#pick[aria-pressed=true]{background:var(--acc);color:#1d0f06;border-color:var(--acc)}
 #zipmsg{font-size:14px;color:#ffb48a;min-height:1em}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{font:500 14px Barlow,sans-serif;min-height:36px;padding:4px 12px;border-radius:99px;border:1px solid #3d5c55;background:transparent;color:#c9d6cf;cursor:pointer}
@@ -64,6 +66,9 @@ input[type=range]:disabled{opacity:.4}
 .home{background:var(--acc);border:3px solid #fff;border-radius:50%;box-shadow:0 1px 4px #0006}
 .homeLab{background:var(--acc);color:#1d0f06;border:0;font:700 14px Barlow,sans-serif;box-shadow:none}
 #legend{position:absolute;right:10px;bottom:22px;z-index:500;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;max-width:250px;max-height:calc(100% - 40px);overflow:auto;box-shadow:0 2px 10px #0002}
+#legbtn{font:600 14px Barlow,sans-serif;color:var(--ink);background:none;border:0;padding:0;min-height:32px;cursor:pointer;width:100%;text-align:left;display:flex;justify-content:space-between;gap:12px}
+#legbtn::after{content:"▾"}#legend.col #legbtn::after{content:"▴"}
+#legend.col #legbody{display:none}#legend.col{padding:4px 12px}
 #legend .row{display:flex;align-items:center;gap:8px;margin:3px 0}
 #legend .sw{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid #0003}
 #legend .sq{border-radius:3px}
@@ -108,13 +113,13 @@ td small{color:var(--mute);display:block;font-size:13px}
 <div id="top"><canvas id="spots" aria-hidden="true"></canvas>
 <header class="band"><div class="wrap">
 <div class="hbar"><h1>Pennsylvania trout streams</h1><button id="hide" type="button" aria-expanded="true" aria-controls="ctl">Hide controls</button></div>
-<p id="intro">Every Fish &amp; Boat Commission trout section in the state, with the public land it runs through. Markers are split in thirds: <b>brook</b>, <b>rainbow</b> and <b>brown</b> trout where wild populations are recorded. Enter your ZIP code to measure distance from home. </p><p id="load"></p>
+<p id="intro">Every Fish &amp; Boat Commission trout section in the state, with the public land it runs through. Markers are split in thirds: <b>brook</b>, <b>rainbow</b> and <b>brown</b> trout where wild populations are recorded. Enter your ZIP code or pick a spot on the map to measure distance from home. </p><p id="load"></p>
 </div></header>
 <div id="ctl">
- <form class="grp" id="zipf">Home ZIP code
-  <div class="row2"><input id="zip" type="text" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="e.g. 16801" autocomplete="postal-code"><button class="btn" type="submit">Set</button><button class="btn ghost" id="zipclr" type="button" hidden>Clear</button></div>
+ <form class="grp" id="zipf">Home: ZIP code or map
+  <div class="row2"><input id="zip" type="text" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="e.g. 16801" autocomplete="postal-code"><button class="btn" type="submit">Set</button><button class="btn ghost" id="pick" type="button">Pick on map</button><button class="btn ghost" id="zipclr" type="button" hidden>Clear</button></div>
   <span id="zipmsg"></span></form>
- <label for="rad"><span id="radv">Within: set a ZIP first</span><input id="rad" type="range" min="10" max="300" step="5" value="60"></label>
+ <label for="rad"><span id="radv">Within: set home first</span><input id="rad" type="range" min="10" max="300" step="5" value="60"></label>
  <div class="grp">Show<div class="seg" id="view"><button type="button" data-v="dots">Dots</button><button type="button" data-v="lines">Streams</button></div></div>
  <label for="color">Colour by
   <select id="color">
@@ -130,7 +135,7 @@ td small{color:var(--mute);display:block;font-size:13px}
  <label for="q">Search stream or county<input id="q" type="search" placeholder="e.g. Loyalhanna"></label>
 </div>
 </div>
-<div id="mapbox"><div id="map"></div><div id="legend"></div><div id="status"></div></div>
+<div id="mapbox"><div id="map"></div><div id="legend"><button id="legbtn" type="button" aria-expanded="true" aria-controls="legbody">Legend</button><div id="legbody"></div></div><div id="status"></div></div>
 <section class="band"><div class="wrap">
  <div id="figs"></div>
  <div class="thead"><h2 id="th2">Sections</h2><span id="cnt" class="notes"></span></div>
@@ -139,7 +144,7 @@ td small{color:var(--mute);display:block;font-size:13px}
  <h2 style="margin-top:28px;font-size:26px">About the data</h2>
  <ul class="notes">
   <li>Source: PFBC trout layers (Stocked, Stocked Year-Round, Keystone Select, Special Regulation, Class A, Wilderness, Natural Reproduction), exported from ArcGIS. Overlapping layers for the same section are combined. Each dot sits at the midpoint of its section; select one, or switch to Streams, to see the section's course.</li>
-  <li>Distances are straight-line from the centre of your ZIP code, not driving. Your ZIP is kept only in this browser.</li>
+  <li>Distances are straight-line from the centre of your ZIP code or the spot you picked, not driving. Your home is kept only in this browser.</li>
   <li>Species is only recorded for Class A wild-trout sections. Faded markers carry the species found on another Class A section of the same stream. Grey markers have no species on record; stocked fish are not listed by species. In Streams view a line takes its first species colour.</li>
   <li>Public frontage: PFBC's percent-public-land figure × section length where PFBC gives one (Class A, Wilderness, Natural Reproduction). Elsewhere it is estimated (≈) from the mapped State Parks, State Game Lands, State Forests and local parks the section runs through. Land the maps don't cover, such as PFBC easements, isn't counted. PFBC stocks only waters open to public fishing.</li>
   <li>Stream size is not in these layers: the Natural Reproduction column that looks like a size code (AFM, 1–8) is the PFBC Area Fisheries Management district. Watershed is the PA State Water Plan subbasin.</li>
@@ -218,9 +223,9 @@ function hav(a,b){const r=Math.PI/180,h=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[
 function setDistances(){
  const h=st.home&&st.home.ll;
  R.forEach(r=>{if(h){r.dist=Math.round(hav(h,[r.lat,r.lon])*10)/10;r.dir=bear(h,[r.lat,r.lon])}else{r.dist=null;r.dir=""}});
- if(h){ring.setLatLng(h);homeM.setLatLng(h).addTo(map).unbindTooltip().bindTooltip(`Home ${st.home.zip}`,{permanent:true,direction:"right",offset:[10,0],className:"homeLab"});ring.addTo(map)}
+ if(h){ring.setLatLng(h);homeM.setLatLng(h).addTo(map).unbindTooltip().bindTooltip(st.home.zip?`Home ${st.home.zip}`:"Home",{permanent:true,direction:"right",offset:[10,0],className:"homeLab"});ring.addTo(map)}
  else{map.removeLayer(ring);map.removeLayer(homeM)}
- $("rad").disabled=!h;$("zipclr").hidden=!h;$("zip").value=h?st.home.zip:"";
+ $("rad").disabled=!h;$("zipclr").hidden=!h;$("zip").value=h?(st.home.zip||""):"";
  const dopt=$("color").querySelector('[value=dist]');dopt.disabled=!h;if(!h&&st.color==="dist"){st.color="sp";$("color").value="sp"}
  $("th2").textContent=h?"Sections, nearest first":"Sections";
 }
@@ -241,7 +246,7 @@ const pubText=r=>r.pubMi==null?"—":`${r.pubSrc===2?"≈":""}${r.pubMi} mi`;
 const piebg=r=>r.sp?`conic-gradient(${SPC.map((s,i)=>`${r.sp&(1<<i)?s[1]:EMPTY} ${i*120}deg ${(i+1)*120}deg`).join(",")})`:NONE;
 
 function popup(r){
- const rows=[["Distance",r.dist==null?"Set a home ZIP":`${r.dist} mi ${r.dir} of home`],["Species",r.sp?spText(r)+(r.spSrc===2?" (recorded elsewhere on this stream)":" (wild)"):"Not recorded"],
+ const rows=[["Distance",r.dist==null?"Set home first":`${r.dist} mi ${r.dir} of home`],["Species",r.sp?spText(r)+(r.spSrc===2?" (recorded elsewhere on this stream)":" (wild)"):"Not recorded"],
  ["Designation",desList(r).join(", ")],["Regulation",D.regs[r.reg]],["Section",`${r.len} mi: ${r.limits}`],
  ["Public frontage",r.pubMi==null?"n/a":`${pubText(r)} (${(r.pubPct??0).toFixed(0)}%${r.pubSrc===2?", mapped estimate":""})`],["Public access",access(r)],
  ["Watershed",wsText(r)||"Not recorded"],["Flows into",r.trib||"Not recorded"],["County",r.county]];
@@ -268,7 +273,7 @@ function apply(){
  });
  drawLines();
  if(st.home){ring.setRadius(st.rad*1609.34);ring.setStyle({opacity:st.rad<300?1:0})}
- $("radv").textContent=!st.home?"Within: set a ZIP first":st.rad<300?`Within ${st.rad} miles`:"Within: all of PA";
+ $("radv").textContent=!st.home?"Within: set home first":st.rad<300?`Within ${st.rad} miles`:"Within: all of PA";
  document.querySelectorAll("#view button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===st.view));
  legend();sortRows();page=0;table();figs();
  $("status").textContent=`${shown.length.toLocaleString()} sections shown`;
@@ -280,7 +285,7 @@ async function drawLines(){
  lineLayer.clearLayers();
  const w=map.getZoom()<9?2:map.getZoom()<11?3:4;
  for(const r of shown){
-  if(!lines[r.i]){lines[r.i]=L.polyline(LINES[r.i],{renderer:cv,weight:w,opacity:.95,color:"#999",lineCap:"round"});lines[r.i].on("click",e=>{L.DomEvent.stop(e);select(r.i,false,e.latlng)})}
+  if(!lines[r.i]){lines[r.i]=L.polyline(LINES[r.i],{renderer:cv,weight:w,opacity:.95,color:"#999",lineCap:"round"});lines[r.i].on("click",e=>{L.DomEvent.stop(e);if(picking)return setHomeAt(e.latlng);select(r.i,false,e.latlng)})}
   lines[r.i].setStyle({color:lineCol(r),weight:w,opacity:st.color==="sp"&&r.spSrc===2?.5:.95});lineLayer.addLayer(lines[r.i]);
  }
  lineLayer.addTo(map);
@@ -310,7 +315,7 @@ function legend(){
  if(m==="len")h=`<b>Section length</b><div class="ramp" style="background:linear-gradient(90deg,${[1,.5,0].map(t=>ramp(t,true)).join(",")})"></div><div class="ends"><span>0 mi</span><span>10+ mi</span></div>`;
  if(m==="ws")h=[16,17,18,19,20].map(s=>sw(WSC[s],D.subbasins[s][0])).join("")+Object.entries(BASC).filter(([b])=>b!=="Ohio").map(([b,c])=>sw(c,b+" basin")).join("")+sw("#b8bfbc","Not recorded");
  if(st.lands)h+="<hr>"+Object.values(LANDT).map(([t,c])=>sw(c,t,1)).join("");
- $("legend").innerHTML=h;
+ $("legbody").innerHTML=h;
 }
 
 /* ---- figures ---- */
@@ -378,6 +383,11 @@ function drawSpots(){
 }
 const spotsRO=new ResizeObserver(drawSpots);spotsRO.observe($("top"));
 
+/* ---- legend toggle ---- */
+const setLeg=c=>{$("legend").classList.toggle("col",c);$("legbtn").setAttribute("aria-expanded",!c)};
+{let saved=null;try{saved=localStorage.getItem("troutLeg")}catch(e){}setLeg(saved===null?matchMedia("(max-width: 600px)").matches:saved==="1")}
+$("legbtn").onclick=()=>{const c=!$("legend").classList.contains("col");setLeg(c);try{localStorage.setItem("troutLeg",c?"1":"0")}catch(e){}};
+
 /* ---- controls ---- */
 const setCol=c=>{document.body.classList.toggle("col",c);$("hide").textContent=c?"Show controls":"Hide controls";$("hide").setAttribute("aria-expanded",!c);setTimeout(()=>map.invalidateSize(),50)};
 try{setCol(localStorage.getItem("troutCol")==="1")}catch(e){}
@@ -392,14 +402,21 @@ $("regf").onchange=e=>{st.reg=e.target.value;apply()};
 $("view").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.view=b.dataset.v;apply()};
 $("landsOn").onchange=e=>{st.lands=e.target.checked;save();showLands()};
 $("zipf").onsubmit=async e=>{
- e.preventDefault();const z=$("zip").value.trim();
+ e.preventDefault();setPicking(false);const z=$("zip").value.trim();
  if(!/^\d{5}$/.test(z)){$("zipmsg").textContent="Enter a 5-digit ZIP code.";return}
  if(!ZIPS){$("zipmsg").textContent="Loading ZIP codes…";ZIPS=await getJSON("zips.json")}
  const ll=ZIPS[z];if(!ll){$("zipmsg").textContent="ZIP not found (PA and neighbouring areas only).";return}
  $("zipmsg").textContent="";st.home={zip:z,ll};sortK="dist";sortDir=1;setDistances();apply();
  if(st.rad<300)map.fitBounds(ring.getBounds(),{padding:[10,10]});
 };
-$("zipclr").onclick=()=>{st.home=null;sortK="name";sortDir=1;$("zipmsg").textContent="";setDistances();apply();map.fitBounds(PA)};
+let picking=false;
+function setPicking(on){picking=on;$("map").classList.toggle("picking",on);$("pick").setAttribute("aria-pressed",on);$("pick").textContent=on?"Cancel":"Pick on map";
+ $("zipmsg").textContent=on?"Click or tap the map where home should be.":"";$("status").textContent=on?"Tap the map where home should be":`${shown.length.toLocaleString()} sections shown`;$("status").style.cssText=on?"background:var(--acc);color:#1d0f06;border-color:var(--acc);font-weight:600":"";if(on){map.closePopup();$("mapbox").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"})}}
+function setHomeAt(ll){setPicking(false);st.home={zip:"",ll:[Math.round(ll.lat*1e4)/1e4,Math.round(ll.lng*1e4)/1e4]};sortK="dist";sortDir=1;setDistances();apply();if(st.rad<300)map.fitBounds(ring.getBounds(),{padding:[10,10]})}
+$("pick").onclick=()=>setPicking(!picking);
+map.on("click",e=>{if(picking)setHomeAt(e.latlng)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&picking)setPicking(false)});
+$("zipclr").onclick=()=>{setPicking(false);st.home=null;sortK="name";sortDir=1;$("zipmsg").textContent="";setDistances();apply();map.fitBounds(PA)};
 function chips(el,items,set){
  $(el).innerHTML=items.map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${set.has(v)}">${esc(t)}</button>`).join("");
  $(el).onclick=e=>{const b=e.target.closest("button");if(!b)return;const v=isNaN(b.dataset.v)?b.dataset.v:+b.dataset.v;set.has(v)?set.delete(v):set.add(v);b.setAttribute("aria-pressed",set.has(v));apply()};
@@ -418,7 +435,7 @@ function chips(el,items,set){
   L.layerGroup(cl).addTo(map);L.layerGroup(rv).addTo(map);
   D=await getJSON("data.json","stream data");
   R=D.rows.map((a,i)=>{const r={i};D.fields.forEach((f,k)=>r[f]=a[k]);r.name=r.name||"Unnamed stream";return r});
-  R.forEach(r=>{const m=new Pie([r.lat,r.lon],{renderer:cv,radius:6,cols:[NONE],alpha:1});m.on("click",e=>{L.DomEvent.stop(e);select(r.i,false)});markers.push(m)});
+  R.forEach(r=>{const m=new Pie([r.lat,r.lon],{renderer:cv,radius:6,cols:[NONE],alpha:1});m.on("click",e=>{L.DomEvent.stop(e);if(picking)return setHomeAt(e.latlng);select(r.i,false)});markers.push(m)});
   chips("dchips",D.desig.map(d=>[d,d]),st.des);
   chips("schips",SPC.map((s,i)=>[i,s[0]]),st.sp);
   $("load").textContent="";
