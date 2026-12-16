@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pennsylvania trout streams</title>
+<meta name="description" content="Offline map of every Pennsylvania trout stream section, with GPS.">
+<meta name="theme-color" content="#12302b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PA Trout">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1716);--ink:light-dark(#16211f,#e6eeec);--mute:light-dark(#5b6b67,#9fb0ab);
+--hem:#12302b;--hemInk:#eef3e8;--acc:#e8743b;--line:light-dark(#dfe5e3,#26332f);--panel:light-dark(#f3f6f5,#15211f);
+--land:light-dark(#f4f1e8,#1a2421);--county:light-dark(#c9c2ad,#3a4842);--river:light-dark(#7fb3d5,#3f7ea6);--sel:light-dark(#fff3ea,#2d2119)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(24px,3.2vw,32px)}h2{font-size:clamp(26px,3.4vw,36px)}
+.band{padding:clamp(18px,3vw,34px) max(4vw,16px)}
+#top{position:relative;background:var(--hem);overflow:hidden}
+#top>header,#top>#ctl{position:relative;background:transparent!important}
+#spots{position:absolute;top:0;right:0;width:46%;height:100%;pointer-events:none;-webkit-mask-image:radial-gradient(ellipse 100% 115% at 100% 0%,#000 0%,#000 30%,transparent 78%);mask-image:radial-gradient(ellipse 100% 115% at 100% 0%,#000 0%,#000 30%,transparent 78%)}
+@media(max-width:600px){#spots{width:60%;opacity:.45}}
+header{background:var(--hem);color:var(--hemInk)}
+header{padding-block:10px!important}
+header p{margin:.3em 0 0;max-width:90ch;color:#c9d6cf;font-size:15px}
+.hbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#hide{font:600 15px Barlow,sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid #3d5c55;background:#12302bd9;color:#c9d6cf;cursor:pointer;flex:none}
+#hide::after{content:" ▴"}body.col #hide::after{content:" ▾"}
+body.col #intro,body.col #ctl{display:none}
+body.col #mapbox{height:min(82vh,900px)}
+header b{color:#ffb48a;font-weight:600}
+.wrap{max-width:1400px;margin:0 auto}
+#ctl{background:var(--hem);color:var(--hemInk);padding:0 max(4vw,16px) 12px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end}
+#ctl label,.grp{display:flex;flex-direction:column;font-size:14px;gap:4px;color:#c9d6cf}
+select,input[type=search],input[type=text]{font:16px Barlow,sans-serif;min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid #3d5c55;background:#1b413a;color:#fff}
+#zip{width:7.5em}
+input[type=range]{width:180px;accent-color:var(--acc);min-height:44px}
+input[type=range]:disabled{opacity:.4}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row2{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.btn{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#1d0f06;cursor:pointer}
+.btn.ghost{background:transparent;color:#c9d6cf;border-color:#3d5c55}
+#map.picking,#map.picking .leaflet-interactive{cursor:crosshair!important}
+#pick[aria-pressed=true]{background:var(--acc);color:#1d0f06;border-color:var(--acc)}
+#zipmsg{font-size:14px;color:#ffb48a;min-height:1em}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:500 14px Barlow,sans-serif;min-height:36px;padding:4px 12px;border-radius:99px;border:1px solid #3d5c55;background:transparent;color:#c9d6cf;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1d0f06}
+.seg{display:flex;border:1px solid #3d5c55;border-radius:8px;overflow:hidden}
+.seg button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border:0;background:transparent;color:#c9d6cf;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:#1d0f06}
+.chk{flex-direction:row!important;align-items:center;min-height:44px;gap:8px!important;font-size:15px!important;background:#12302bd9;border-radius:8px;padding:0 10px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+#mapbox{position:relative;height:min(70vh,760px);min-height:400px}
+#map{position:absolute;inset:0;background:light-dark(#dfeaf0,#0b1418)}
+.leaflet-container{font:14px Barlow,sans-serif;background:light-dark(#dfeaf0,#0b1418)}
+.county{fill:var(--land);fill-opacity:1;stroke:var(--county);stroke-width:1}
+.river{fill:none;stroke:var(--river);stroke-width:2;stroke-linecap:round}
+.ring{fill:none;stroke:var(--acc);stroke-width:1.5;stroke-dasharray:6 6}
+.town{background:none;border:0;box-shadow:none;color:var(--mute);font:600 13px Barlow,sans-serif;text-shadow:0 0 3px var(--land),0 0 3px var(--land)}
+.town::before,.homeLab::before{display:none}
+.home{background:var(--acc);border:3px solid #fff;border-radius:50%;box-shadow:0 1px 4px #0006}
+.homeLab{background:var(--acc);color:#1d0f06;border:0;font:700 14px Barlow,sans-serif;box-shadow:none}
+#legend{position:absolute;right:10px;bottom:22px;z-index:500;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;max-width:250px;max-height:calc(100% - 40px);overflow:auto;box-shadow:0 2px 10px #0002}
+#legbtn{font:600 14px Barlow,sans-serif;color:var(--ink);background:none;border:0;padding:0;min-height:32px;cursor:pointer;width:100%;text-align:left;display:flex;justify-content:space-between;gap:12px}
+#legbtn::after{content:"▾"}#legend.col #legbtn::after{content:"▴"}
+#legend.col #legbody{display:none}#legend.col{padding:4px 12px}
+#legend .row{display:flex;align-items:center;gap:8px;margin:3px 0}
+#legend .sw{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid #0003}
+#legend .sq{border-radius:3px}
+#legend .ramp{height:12px;border-radius:6px;margin:6px 0 2px}
+#legend .ends{display:flex;justify-content:space-between;color:var(--mute);font-size:13px}
+#legend small{color:var(--mute);display:block;margin-top:4px;line-height:1.3}
+#legend hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+#status{position:absolute;left:10px;bottom:22px;z-index:500;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:14px}
+.leaflet-popup-content{margin:12px 14px;font-size:14px;line-height:1.4}
+.pop h3{font:700 20px "Barlow Condensed",sans-serif;margin:0 0 4px}
+.pop dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:2px 10px;margin:6px 0 0}
+.pop dt{color:#5b6b67}.pop dd{margin:0}
+#figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 18px}
+#figs div{border-top:3px solid var(--ink);padding-top:6px}
+#figs b{display:block;font:700 34px "Barlow Condensed",sans-serif}
+#figs span{color:var(--mute);font-size:14px}
+#figs .a{border-color:var(--acc)}#figs .a b{color:var(--acc)}
+.thead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--panel);font-weight:600;white-space:nowrap}
+th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;min-height:32px}
+th button::after{content:" ↕";color:var(--mute)}th button.up::after{content:" ↑";color:var(--acc)}th button.dn::after{content:" ↓";color:var(--acc)}
+tbody tr{cursor:pointer}tbody tr:hover,tbody tr.sel{background:var(--sel)}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+td.nm{font-weight:600;min-width:150px}
+td.lim{min-width:220px;color:var(--mute);font-size:14px}
+td.acc{min-width:200px}
+td small{color:var(--mute);display:block;font-size:13px}
+.pie{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-3px;margin-right:6px;border:1px solid #0004}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;margin:1px 3px 1px 0;color:#fff;white-space:nowrap}
+.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.pager button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.pager button:disabled{opacity:.4;cursor:default}
+.notes{color:var(--mute);font-size:14px;max-width:90ch}
+.notes li{margin:4px 0}
+#load{font-size:15px;color:#ffb48a}#load:empty{display:none}
+/* ---- offline app additions ---- */
+#top{padding-top:env(safe-area-inset-top)}
+header,#ctl,.band{padding-left:max(4vw,16px,env(safe-area-inset-left));padding-right:max(4vw,16px,env(safe-area-inset-right))}
+#gps{position:absolute;top:10px;right:10px;z-index:600;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#locbtn{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px 0 12px;border-radius:22px;border:2px solid #fff;background:#12302b;color:#eef3e8;cursor:pointer;box-shadow:0 2px 8px #0005;display:flex;align-items:center;gap:8px}
+#locbtn::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid currentColor;box-sizing:border-box}
+#locbtn[data-s=on]{background:#1a73e8}#locbtn[data-s=on]::before{background:#fff;border-color:#fff}
+#locbtn[data-s=wait]::before{border-style:dashed;animation:spin 1.2s linear infinite}
+#locbtn[data-s=free]{background:#fff;color:#1a73e8;border-color:#1a73e8}
+@keyframes spin{to{transform:rotate(360deg)}}
+#gpsinfo{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:4px 10px;font-size:13px;max-width:230px;text-align:right}
+#gpsinfo:empty,#gpsinfo[hidden]{display:none}
+.me{background:#1a73e8;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0003,0 1px 6px #0006}
+.meacc{fill:#1a73e8;fill-opacity:.12;stroke:#1a73e8;stroke-opacity:.5;stroke-width:1}
+.pop .go{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pop .go a,.pop .go button{font:600 14px Barlow,sans-serif;min-height:38px;padding:0 12px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#1d0f06;text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}
+.pop .go .ghost{background:transparent;color:inherit}
+.pop .go small{flex-basis:100%;color:#5b6b67}
+#offl{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;border:1px solid #3d5c55;color:#c9d6cf;margin-top:6px}
+#offl:empty{display:none}
+#offl.ok{border-color:#5fa86a;color:#b9e2bf}
+#inst{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:1000;background:var(--hem);color:var(--hemInk);border-radius:12px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 18px #0006;width:min(94vw,460px);font-size:15px}
+#inst[hidden]{display:none}
+#inst p{margin:0;flex:1}
+#inst button{font:600 15px Barlow,sans-serif;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#1d0f06;cursor:pointer}
+#inst button.x{background:transparent;color:#c9d6cf;border-color:#3d5c55}
+</style>
+</head>
+<body>
+<div id="top"><canvas id="spots" aria-hidden="true"></canvas>
+<header class="band"><div class="wrap">
+<div class="hbar"><h1>Pennsylvania trout streams</h1><button id="hide" type="button" aria-expanded="true" aria-controls="ctl">Hide controls</button></div>
+<p id="intro">Every Fish &amp; Boat Commission trout section in the state, with the public land it runs through. Markers are split in thirds: <b>brook</b>, <b>rainbow</b> and <b>brown</b> trout where wild populations are recorded. Enter your ZIP code, pick a spot on the map or use your phone's GPS to measure distance. Works without cell service once saved. </p><span id="offl"></span><p id="load"></p>
+</div></header>
+<div id="ctl">
+ <form class="grp" id="zipf">Home: ZIP code, map or GPS
+  <div class="row2"><input id="zip" type="text" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="e.g. 16801" autocomplete="postal-code"><button class="btn" type="submit">Set</button><button class="btn ghost" id="pick" type="button">Pick on map</button><button class="btn ghost" id="gpshome" type="button">Use GPS</button><button class="btn ghost" id="zipclr" type="button" hidden>Clear</button></div>
+  <span id="zipmsg"></span></form>
+ <label for="rad"><span id="radv">Within: set home first</span><input id="rad" type="range" min="10" max="300" step="5" value="60"></label>
+ <div class="grp">Show<div class="seg" id="view"><button type="button" data-v="dots">Dots</button><button type="button" data-v="lines">Streams</button></div></div>
+ <label for="color">Colour by
+  <select id="color">
+   <option value="sp">Trout species</option><option value="des">Designation</option><option value="reg">Regulation</option>
+   <option value="dist">Distance from home</option><option value="pub">Public frontage (miles)</option>
+   <option value="len">Section length</option><option value="ws">Watershed</option>
+  </select></label>
+ <label class="chk" for="landsOn"><input id="landsOn" type="checkbox" checked>Public land</label>
+ <div class="grp">Designation<div class="chips" id="dchips"></div></div>
+ <div class="grp">Wild species<div class="chips" id="schips"></div></div>
+ <label for="regf">Regulation
+  <select id="regf"><option value="">Any</option></select></label>
+ <label for="q">Search stream or county<input id="q" type="search" placeholder="e.g. Loyalhanna"></label>
+</div>
+</div>
+<div id="mapbox"><div id="map"></div><div id="gps"><button id="locbtn" type="button" data-s="off" aria-pressed="false">My location</button><div id="gpsinfo" aria-live="polite"></div></div><div id="legend"><button id="legbtn" type="button" aria-expanded="true" aria-controls="legbody">Legend</button><div id="legbody"></div></div><div id="status"></div></div>
+<section class="band"><div class="wrap">
+ <div id="figs"></div>
+ <div class="thead"><h2 id="th2">Sections</h2><span id="cnt" class="notes"></span></div>
+ <div class="scroll"><table id="tbl"><thead><tr></tr></thead><tbody></tbody></table></div>
+ <div class="pager"><span id="pg" class="notes"></span><button id="prev" type="button">Previous</button><button id="next" type="button">Next</button></div>
+ <h2 style="margin-top:28px;font-size:26px">About the data</h2>
+ <ul class="notes">
+  <li>Source: PFBC trout layers (Stocked, Stocked Year-Round, Keystone Select, Special Regulation, Class A, Wilderness, Natural Reproduction), exported from ArcGIS. Overlapping layers for the same section are combined. Each dot sits at the midpoint of its section; select one, or switch to Streams, to see the section's course.</li>
+  <li>Distances are straight-line from the centre of your ZIP code, the spot you picked or your GPS position, not driving. Your home and position stay on this phone and are never sent anywhere.</li>
+  <li>Offline: after the first visit with signal, the whole app (about 5 MB) is saved on the phone. GPS works without cell service. There is no topo or satellite background; directions links need signal.</li>
+  <li>Species is only recorded for Class A wild-trout sections. Faded markers carry the species found on another Class A section of the same stream. Grey markers have no species on record; stocked fish are not listed by species. In Streams view a line takes its first species colour.</li>
+  <li>Public frontage: PFBC's percent-public-land figure × section length where PFBC gives one (Class A, Wilderness, Natural Reproduction). Elsewhere it is estimated (≈) from the mapped State Parks, State Game Lands, State Forests and local parks the section runs through. Land the maps don't cover, such as PFBC easements, isn't counted. PFBC stocks only waters open to public fishing.</li>
+  <li>Stream size is not in these layers: the Natural Reproduction column that looks like a size code (AFM, 1–8) is the PFBC Area Fisheries Management district. Watershed is the PA State Water Plan subbasin.</li>
+  <li>State Forest outlines were converted from DCNR's projected coordinates and are accurate to roughly 10–20 m. Local parks are shown only where a trout section passes through them.</li>
+  <li>Base map: US Census county outlines and ZIP centroids, Natural Earth rivers and towns. Check current regulations in the <a href="https://www.pa.gov/agencies/fishandboat/fishing/fishing-regulations">PFBC regulations summary</a> before fishing.</li>
+ </ul>
+</div></section>
+<script src="vendor/leaflet.js"></script>
+<script>
+{
+const PA=[[39.72,-80.52],[42.27,-74.69]];
+const SPC=[["Brook","#3f8f3a"],["Rainbow","#e86fa1"],["Brown","#8a5a2b"]];
+const EMPTY="#d5d9d7",NONE="#9aa5a1";
+const DIRS=["N","NE","E","SE","S","SW","W","NW"];
+const DCOL={"Keystone Select":"#c2410c","Special Regulation":"#e8743b","Stocked Year-Round":"#7c3aed","Stocked":"#2563eb","Class A":"#15803d","Wilderness":"#0f766e","Natural Reproduction":"#84a98c"};
+const RGROUP=[["Delayed Harvest",/delayed harvest/i,"#e8743b"],["Catch-and-release",/catch-and-release/i,"#be185d"],["Trophy / slot",/trophy|slot/i,"#7c3aed"],["Other special",/miscellaneous|lake erie|class a trout/i,"#a16207"],["Stocked trout rules",/stocked trout/i,"#2563eb"],["General inland rules",/general/i,"#64748b"]];
+const WSC={16:"#0ea5e9",17:"#2563eb",18:"#7c3aed",19:"#db2777",20:"#ea580c"};const BASC={Susquehanna:"#65a30d",Delaware:"#0d9488",Potomac:"#ca8a04",Genesee:"#9333ea","Lake Erie":"#0891b2",Ohio:"#475569"};
+const LANDT={forest:["State Forest","#3f7d4e"],sgl:["State Game Lands","#b7791f"],park:["State Park","#0f8b8d"],local:["Local park","#7cab3c"]};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+let D,R=[],shown=[],page=0,sortK="name",sortDir=1,selIdx=-1,ZIPS=null,LINES=null,linesP=null,landsP=null;
+const st={color:"sp",rad:60,des:new Set(),sp:new Set(),reg:"",q:"",view:"dots",lands:true,home:null};
+try{const s=JSON.parse(localStorage.getItem("troutMap2")||"{}");delete s.q;Object.assign(st,s)}catch(e){}
+st.des=new Set(st.des||[]);st.sp=new Set(st.sp||[]);
+const save=()=>{try{const {q,...rest}=st;localStorage.setItem("troutMap2",JSON.stringify({...rest,des:[...st.des],sp:[...st.sp]}))}catch(e){}};
+
+async function getJSON(url,label){
+ const res=await fetch(url);if(!res.ok)throw new Error(url+" "+res.status);
+ if(!label||!(res.body&&res.body.getReader))return res.json();
+ const rd=res.body.getReader();
+ let got=0,parts=[];for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$("load").textContent=`Loading ${label}… ${(got/1048576).toFixed(1)} MB`}
+ const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}
+ return JSON.parse(new TextDecoder().decode(buf));
+}
+
+/* ---- map ---- */
+const map=L.map("map",{zoomSnap:.5,minZoom:6,maxZoom:16,attributionControl:false,scrollWheelZoom:false}).fitBounds(PA);
+map.on("click focus",()=>map.scrollWheelZoom.enable());map.on("mouseout blur",()=>map.scrollWheelZoom.disable());
+map.createPane("base").style.zIndex=350;map.createPane("lands").style.zIndex=360;map.createPane("selp").style.zIndex=450;
+const baseR=L.svg({pane:"base"}),landR=L.canvas({pane:"lands"}),cv=L.canvas({padding:.3}),selR=L.svg({pane:"selp"});
+const landLayer=L.layerGroup(),lineLayer=L.layerGroup(),selLayer=L.layerGroup().addTo(map);
+const Pie=L.CircleMarker.extend({_updatePath(){
+ const r=this._renderer;if(!r._drawing||this._empty())return;
+ const c=r._ctx,p=this._point,rad=this._radius,cols=this.options.cols;
+ c.globalAlpha=this.options.alpha;
+ if(cols.length===1){c.beginPath();c.arc(p.x,p.y,rad,0,Math.PI*2);c.fillStyle=cols[0];c.fill()}
+ else cols.forEach((col,i)=>{c.beginPath();c.moveTo(p.x,p.y);c.arc(p.x,p.y,rad,-Math.PI/2+i*2*Math.PI/3,-Math.PI/2+(i+1)*2*Math.PI/3);c.closePath();c.fillStyle=col;c.fill()});
+ c.globalAlpha=1;c.beginPath();c.arc(p.x,p.y,rad,0,Math.PI*2);c.lineWidth=this.options.sel?3:1;c.strokeStyle=this.options.sel?"#e8743b":"rgba(0,0,0,.55)";c.stroke();
+}});
+const ring=L.circle([40.9,-77.8],{radius:1,className:"ring",interactive:false,renderer:baseR,pane:"base"});
+const homeM=L.marker([40.9,-77.8],{icon:L.divIcon({className:"home",iconSize:[16,16]}),interactive:false,zIndexOffset:1000});
+
+const radiusFor=z=>z<8?3.5:z<9.5?5.5:z<11?7:9;
+const markers=[],lines=[];
+const regGroup=r=>RGROUP.find(g=>g[1].test(D.regs[r.reg]))||RGROUP[5];
+function ramp(t,green){
+ const a=green?[[21,128,61],[134,197,135],[230,236,224]]:[[232,116,59],[244,201,120],[127,179,213],[37,72,128]];
+ const n=a.length-1,i=Math.min(Math.floor(t*n),n-1),f=t*n-i;
+ return `rgb(${a[i].map((v,k)=>Math.round(v+(a[i+1][k]-v)*f)).join(",")})`;
+}
+function colsFor(r){
+ const m=st.color;
+ if(m==="sp")return r.sp?SPC.map((s,i)=>r.sp&(1<<i)?s[1]:EMPTY):[NONE];
+ if(m==="des"){const d=D.desig.find((n,i)=>r.desig&(1<<i));return [DCOL[d]]}
+ if(m==="reg")return [regGroup(r)[2]];
+ if(m==="dist")return [r.dist==null?NONE:ramp(Math.min(r.dist/150,1))];
+ if(m==="pub")return [r.pubMi==null?"#b8bfbc":ramp(1-Math.min(r.pubMi/5,1),true)];
+ if(m==="len")return [ramp(1-Math.min(r.len/10,1),true)];
+ if(m==="ws"){const s=r.subbasin;return [!s?"#b8bfbc":s>=16?WSC[s]:BASC[D.subbasins[s][1]]]}
+}
+const lineCol=r=>{const c=colsFor(r);return c.find(x=>x!==EMPTY)||c[0]};
+
+/* ---- distance ---- */
+function bear(a,b){const r=Math.PI/180,y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r),x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r);return DIRS[Math.round(((Math.atan2(y,x)/r+360)%360)/45)%8]}
+function hav(a,b){const r=Math.PI/180,h=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2;return 3958.8*2*Math.asin(Math.sqrt(h))}
+function setDistances(){
+ const h=st.home&&st.home.ll;
+ R.forEach(r=>{if(h){r.dist=Math.round(hav(h,[r.lat,r.lon])*10)/10;r.dir=bear(h,[r.lat,r.lon])}else{r.dist=null;r.dir=""}});
+ if(h){ring.setLatLng(h);homeM.setLatLng(h).addTo(map).unbindTooltip().bindTooltip(st.home.zip?`Home ${st.home.zip}`:st.home.gps?"Home (GPS)":"Home",{permanent:true,direction:"right",offset:[10,0],className:"homeLab"});ring.addTo(map)}
+ else{map.removeLayer(ring);map.removeLayer(homeM)}
+ $("rad").disabled=!h;$("zipclr").hidden=!h;$("zip").value=h?(st.home.zip||""):"";
+ const dopt=$("color").querySelector('[value=dist]');dopt.disabled=!h;if(!h&&st.color==="dist"){st.color="sp";$("color").value="sp"}
+ $("th2").textContent=h?"Sections, nearest first":"Sections";
+}
+
+/* ---- derived text ---- */
+const spText=r=>r.sp?SPC.filter((s,i)=>r.sp&(1<<i)).map(s=>s[0]).join(", "):"";
+const desList=r=>D.desig.filter((n,i)=>r.desig&(1<<i));
+const wsText=r=>r.subbasin?D.subbasins[r.subbasin][0]:"";
+const landNames=r=>[...new Set(r.lands.map(i=>D.lands[i][1]))];
+function access(r){
+ const n=landNames(r),p=[];
+ if(n.length)p.push("Runs through "+n.join(", "));
+ if(r.stocked)p.push("Stocked water: open to public fishing");
+ else if(!n.length)p.push(r.pubSrc!==1?"No mapped public land: check access":r.pubPct>0?`${r.pubPct.toFixed(0)}% public frontage (PFBC)`:"Private land (PFBC): ask permission");
+ return p.join(". ");
+}
+const pubText=r=>r.pubMi==null?"—":`${r.pubSrc===2?"≈":""}${r.pubMi} mi`;
+const piebg=r=>r.sp?`conic-gradient(${SPC.map((s,i)=>`${r.sp&(1<<i)?s[1]:EMPTY} ${i*120}deg ${(i+1)*120}deg`).join(",")})`:NONE;
+
+function popup(r){
+ const rows=[["Distance",r.dist==null?"Set home first":`${r.dist} mi ${r.dir} of home`],["Species",r.sp?spText(r)+(r.spSrc===2?" (recorded elsewhere on this stream)":" (wild)"):"Not recorded"],
+ ["Designation",desList(r).join(", ")],["Regulation",D.regs[r.reg]],["Section",`${r.len} mi: ${r.limits}`],
+ ["Public frontage",r.pubMi==null?"n/a":`${pubText(r)} (${(r.pubPct??0).toFixed(0)}%${r.pubSrc===2?", mapped estimate":""})`],["Public access",access(r)],
+ ["Watershed",wsText(r)||"Not recorded"],["Flows into",r.trib||"Not recorded"],["County",r.county]];
+ const near=fix?nearestOn(r,fix.ll):null;
+ if(near)rows.splice(1,0,["From you",`${fmtMi(near.d)} ${bear(fix.ll,near.ll)} to the nearest point`]);
+ const tgt=near?near.ll:[r.lat,r.lon],co=`${tgt[0].toFixed(5)}, ${tgt[1].toFixed(5)}`;
+ return `<div class="pop"><h3>${esc(r.name)}</h3><dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+ <div class="go"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=${tgt[0].toFixed(5)},${tgt[1].toFixed(5)}" target="_blank" rel="noopener">Directions</a><button type="button" class="ghost" data-copy="${co}">Copy coordinates</button><small>${co}${near?" (nearest point to you)":" (section midpoint)"} · directions need signal</small></div></div>`;
+}
+const fmtMi=d=>d<.1?`${Math.round(d*5280)} ft`:`${d<10?d.toFixed(1):Math.round(d)} mi`;
+/* nearest point of a section's course to ll (uses midpoint until the courses have loaded) */
+function nearestOn(r,ll){
+ const k=Math.cos(ll[0]*Math.PI/180);let best=null,bd=Infinity;
+ const pts=LINES&&LINES[r.i]?LINES[r.i].flat():[[r.lat,r.lon]];
+ for(const p of pts){const dy=p[0]-ll[0],dx=(p[1]-ll[1])*k,d=dy*dy+dx*dx;if(d<bd){bd=d;best=p}}
+ return {ll:best,d:hav(ll,best)};
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-copy]");if(!b)return;
+ const t=b.dataset.copy,done=()=>{b.textContent="Copied";setTimeout(()=>b.textContent="Copy coordinates",1500)};
+ navigator.clipboard?navigator.clipboard.writeText(t).then(done,()=>prompt("Coordinates",t)):prompt("Coordinates",t)});
+
+/* ---- filters ---- */
+function pass(r){
+ if(st.home&&st.rad<300&&r.dist>st.rad)return false;
+ if(st.des.size&&!desList(r).some(d=>st.des.has(d)))return false;
+ if(st.sp.size&&![...st.sp].every(i=>r.sp&(1<<i)))return false;
+ if(st.reg&&regGroup(r)[0]!==st.reg)return false;
+ if(st.q){const q=st.q.toLowerCase();if(!r.name.toLowerCase().includes(q)&&!r.county.toLowerCase().includes(q)&&!(r.trib||"").toLowerCase().includes(q))return false}
+ return true;
+}
+function apply(){
+ save();
+ const rad=radiusFor(map.getZoom()),dots=st.view==="dots";
+ shown=[];
+ R.forEach((r,i)=>{const ok=pass(r),m=markers[i];
+  if(ok)shown.push(r);
+  if(ok&&dots){m.options.cols=colsFor(r);m.options.alpha=st.color==="sp"&&r.spSrc===2?.5:1;m.options.sel=i===selIdx;m._radius=rad*(st.color==="sp"&&!r.sp?.65:1);if(!map.hasLayer(m))m.addTo(map);else m.redraw()}
+  else if(map.hasLayer(m))map.removeLayer(m);
+ });
+ drawLines();
+ if(st.home){ring.setRadius(st.rad*1609.34);ring.setStyle({opacity:st.rad<300?1:0})}
+ $("radv").textContent=!st.home?"Within: set home first":st.rad<300?`Within ${st.rad} miles`:"Within: all of PA";
+ document.querySelectorAll("#view button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===st.view));
+ legend();sortRows();page=0;table();figs();
+ $("status").textContent=`${shown.length.toLocaleString()} sections shown`;
+}
+function ensureLines(){if(!linesP)linesP=getJSON("lines.json").then(a=>{LINES=a.map(sec=>sec.map(enc=>{const out=[];let x=0,y=0;for(let k=0;k<enc.length;k+=2){x+=enc[k];y+=enc[k+1];out.push([y/1e5,x/1e5])}return out}));return LINES});return linesP}
+async function drawLines(){
+ if(st.view!=="lines"){map.removeLayer(lineLayer);return}
+ await ensureLines();
+ lineLayer.clearLayers();
+ const w=map.getZoom()<9?2:map.getZoom()<11?3:4;
+ for(const r of shown){
+  if(!lines[r.i]){lines[r.i]=L.polyline(LINES[r.i],{renderer:cv,weight:w,opacity:.95,color:"#999",lineCap:"round"});lines[r.i].on("click",e=>{L.DomEvent.stop(e);if(picking)return setHomeAt(e.latlng);select(r.i,false,e.latlng)})}
+  lines[r.i].setStyle({color:lineCol(r),weight:w,opacity:st.color==="sp"&&r.spSrc===2?.5:.95});lineLayer.addLayer(lines[r.i]);
+ }
+ lineLayer.addTo(map);
+}
+map.on("zoomend",()=>{const rad=radiusFor(map.getZoom());markers.forEach((m,i)=>{m._radius=rad*(st.color==="sp"&&!R[i].sp?.65:1);if(map.hasLayer(m))m.redraw()});if(st.view==="lines"){const w=map.getZoom()<9?2:map.getZoom()<11?3:4;lineLayer.eachLayer(l=>l.setStyle({weight:w}))}});
+
+/* ---- public land ---- */
+let LANDS=null;
+function ensureLands(){
+ if(!landsP)landsP=getJSON("lands.json").then(polys=>{
+  LANDS=polys.map(p=>{let a=180,b=90,c=-180,d=-90;for(const poly of p)for(const [x,y] of poly[0]){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}return {p,bb:[a,b,c,d]}});
+  polys.forEach((p,i)=>{const [t,n]=D.lands[i];const col=LANDT[t][1];
+   L.polygon(p.map(poly=>poly.map(r=>r.map(([x,y])=>[y,x]))),{renderer:landR,pane:"lands",color:col,weight:1,opacity:.7,fillColor:col,fillOpacity:.22,interactive:true})
+    .bindTooltip(`${esc(n)} <small>(${LANDT[t][0]})</small>`,{sticky:true}).addTo(landLayer)});
+ });
+ return landsP;
+}
+async function showLands(){if(st.lands){await ensureLands();landLayer.addTo(map)}else map.removeLayer(landLayer);legend()}
+
+/* ---- legend ---- */
+function legend(){
+ const m=st.color,sw=(c,t,sq)=>`<div class="row"><span class="sw${sq?" sq":""}" style="background:${c}"></span>${esc(t)}</div>`;
+ let h="";
+ if(m==="sp")h=`<div class="row"><span class="sw" style="background:conic-gradient(${SPC.map((s,i)=>`${s[1]} ${i*120}deg ${(i+1)*120}deg`).join(",")})"></span>Brook · Rainbow · Brown</div>`+SPC.map(s=>sw(s[1],s[0])).join("")+sw(EMPTY,"Species absent (grey third)")+sw(NONE,"No species recorded")+"<small>Faded: species found on another section of the same stream.</small>";
+ if(m==="des")h=D.desig.map(d=>sw(DCOL[d],d)).join("")+"<small>Sections with several designations take the first in this list.</small>";
+ if(m==="reg")h=RGROUP.map(g=>sw(g[2],g[0])).join("");
+ if(m==="dist")h=`<b>Distance from home</b><div class="ramp" style="background:linear-gradient(90deg,${[0,.33,.66,1].map(t=>ramp(t)).join(",")})"></div><div class="ends"><span>0 mi</span><span>75</span><span>150+</span></div>`;
+ if(m==="pub")h=`<b>Public frontage</b><div class="ramp" style="background:linear-gradient(90deg,${[1,.5,0].map(t=>ramp(t,true)).join(",")})"></div><div class="ends"><span>0 mi</span><span>5+ mi</span></div>`;
+ if(m==="len")h=`<b>Section length</b><div class="ramp" style="background:linear-gradient(90deg,${[1,.5,0].map(t=>ramp(t,true)).join(",")})"></div><div class="ends"><span>0 mi</span><span>10+ mi</span></div>`;
+ if(m==="ws")h=[16,17,18,19,20].map(s=>sw(WSC[s],D.subbasins[s][0])).join("")+Object.entries(BASC).filter(([b])=>b!=="Ohio").map(([b,c])=>sw(c,b+" basin")).join("")+sw("#b8bfbc","Not recorded");
+ if(st.lands)h+="<hr>"+Object.values(LANDT).map(([t,c])=>sw(c,t,1)).join("");
+ $("legbody").innerHTML=h;
+}
+
+/* ---- figures ---- */
+function figs(){
+ const wild=shown.filter(r=>r.desig&(1<<4|1<<5)).length,stk=shown.filter(r=>r.stocked).length,
+ spec=shown.filter(r=>r.desig&(1<<0|1<<1)).length,onPub=shown.filter(r=>r.lands.length).length;
+ const near=st.home?shown.filter(r=>r.desig&(1<<4)).sort((a,b)=>a.dist-b.dist)[0]:null;
+ const f=[["a",shown.length.toLocaleString(),"sections match"],["",stk.toLocaleString(),"stocked sections"],["",spec.toLocaleString(),"special-regulation sections"],["",wild.toLocaleString(),"Class A or Wilderness sections"],["",onPub.toLocaleString(),"run through mapped public land"]];
+ if(st.home)f.push(["",near?`${near.dist} mi`:"none in range","to the nearest Class A wild trout"]);
+ $("figs").innerHTML=f.map(([c,b,s])=>`<div class="${c}"><b>${b}</b><span>${s}</span></div>`).join("");
+}
+
+/* ---- table ---- */
+const COLS=[["name","Stream"],["dist","Distance"],["sp","Species"],["desig","Designation"],["reg","Regulation"],["len","Length"],["pubMi","Public frontage"],["access","Public access"],["ws","Watershed / flows into"],["county","County"],["limits","Section limits"]];
+const key={name:r=>r.name.toLowerCase(),dist:r=>r.dist??1e9,sp:r=>-r.sp,desig:r=>r.desig&-r.desig,reg:r=>D.regs[r.reg],len:r=>-r.len,pubMi:r=>-(r.pubMi??-1),access:r=>access(r),ws:r=>wsText(r)||"~",county:r=>r.county,limits:r=>r.limits};
+function sortRows(){const f=key[sortK];shown.sort((a,b)=>{const x=f(a),y=f(b);return (x<y?-1:x>y?1:0)*sortDir||a.name.localeCompare(b.name)})}
+function table(){
+ document.querySelector("#tbl thead tr").innerHTML=COLS.map(([k,t])=>`<th><button type="button" data-k="${k}" class="${k===sortK?(sortDir>0?"up":"dn"):""}">${t}</button></th>`).join("");
+ const per=50,n=shown.length,pages=Math.max(1,Math.ceil(n/per));page=Math.min(page,pages-1);
+ document.querySelector("#tbl tbody").innerHTML=shown.slice(page*per,page*per+per).map(r=>`<tr data-i="${r.i}" class="${r.i===selIdx?"sel":""}">
+ <td class="nm">${esc(r.name)}</td><td class="n">${r.dist==null?"—":`${r.dist} mi <small>${r.dir}</small>`}</td>
+ <td class="n"><span class="pie" style="background:${piebg(r)};opacity:${r.spSrc===2?.5:1}"></span>${esc(spText(r)||"—")}</td>
+ <td>${desList(r).map(d=>`<span class="tag" style="background:${DCOL[d]}">${esc(d)}</span>`).join("")}</td>
+ <td>${esc(D.regs[r.reg])}</td><td class="n">${r.len} mi</td>
+ <td class="n">${pubText(r)}${r.pubMi==null?"":`<small>${(r.pubPct??0).toFixed(0)}%${r.pubSrc===2?" mapped":""}</small>`}</td>
+ <td class="acc">${esc(access(r))}</td><td>${esc(wsText(r)||"—")}${r.trib?`<small>into ${esc(r.trib)}</small>`:""}</td>
+ <td>${esc(r.county)}</td><td class="lim">${esc(r.limits)}</td></tr>`).join("")||`<tr><td colspan="11">No sections match these filters.</td></tr>`;
+ $("cnt").textContent=`${n.toLocaleString()} sections · click a row to find it on the map`;
+ $("pg").textContent=`Page ${page+1} of ${pages}`;$("prev").disabled=page===0;$("next").disabled=page>=pages-1;
+}
+document.querySelector("#tbl thead").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.k;sortDir=k===sortK?-sortDir:1;sortK=k;sortRows();page=0;table()});
+document.querySelector("#tbl tbody").addEventListener("click",e=>{const tr=e.target.closest("tr[data-i]");if(tr)select(+tr.dataset.i,true)});
+$("prev").onclick=()=>{page--;table()};$("next").onclick=()=>{page++;table()};
+
+/* ---- selection ---- */
+const popupL=L.popup({minWidth:270,maxWidth:340,autoPanPadding:[20,20]});
+async function select(i,fly,at){
+ const old=markers[selIdx];selIdx=i;if(old){old.options.sel=false;if(map.hasLayer(old))old.redraw()}
+ const r=R[i],m=markers[i];m.options.sel=true;if(map.hasLayer(m)){m.redraw();m.bringToFront()}
+ document.querySelectorAll("#tbl tbody tr").forEach(t=>t.classList.toggle("sel",+t.dataset.i===i));
+ selLayer.clearLayers();
+ const ll=at||L.latLng(r.lat,r.lon);
+ const open=()=>{if(selIdx===i)popupL.setLatLng(ll).setContent(popup(r)).openOn(map)};
+ if(fly){map.once("moveend",open);map.flyTo(ll,Math.max(map.getZoom(),12),{duration:.6});$("mapbox").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})}
+ else open();
+ await ensureLines();
+ if(selIdx!==i)return;
+ L.polyline(LINES[i],{renderer:selR,pane:"selp",color:"#fff",weight:9,opacity:.9,interactive:false}).addTo(selLayer);
+ L.polyline(LINES[i],{renderer:selR,pane:"selp",color:"#e8743b",weight:5,opacity:1,interactive:false}).addTo(selLayer);
+}
+map.on("popupclose",()=>selLayer.clearLayers());
+
+/* ---- GPS ---- */
+let fix=null,watchId=null,follow=false;
+const meM=L.marker([0,0],{icon:L.divIcon({className:"me",iconSize:[20,20]}),interactive:false,zIndexOffset:2000,keyboard:false});
+const meC=L.circle([0,0],{radius:1,className:"meacc",interactive:false,renderer:selR,pane:"selp"});
+const locState=s=>{$("locbtn").dataset.s=s;$("locbtn").setAttribute("aria-pressed",s!=="off");$("locbtn").textContent={off:"My location",wait:"Finding you…",on:"Following you",free:"Re-centre"}[s]};
+const ringIn=(ring,x,y)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [xi,yi]=ring[i],[xj,yj]=ring[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
+function landAt(ll){
+ if(!LANDS)return null;const [y,x]=ll,hits=[];
+ LANDS.forEach((L_,i)=>{const b=L_.bb;if(x<b[0]||x>b[2]||y<b[1]||y>b[3])return;
+  if(L_.p.some(poly=>ringIn(poly[0],x,y)&&!poly.slice(1).some(h=>ringIn(h,x,y))))hits.push(i)});
+ return hits;
+}
+function nearestSection(ll){
+ const k=Math.cos(ll[0]*Math.PI/180),pool=(shown.length?shown:R);
+ const cand=pool.map(r=>{const dy=r.lat-ll[0],dx=(r.lon-ll[1])*k;return [dy*dy+dx*dx,r]}).sort((a,b)=>a[0]-b[0]).slice(0,25);
+ let best=null;for(const [,r] of cand){const n=nearestOn(r,ll);if(!best||n.d<best.n.d)best={r,n}}
+ return best;
+}
+let infoT=0;
+function gpsInfo(force){
+ if(!fix){$("gpsinfo").innerHTML="";return}
+ const now=Date.now();if(!force&&now-infoT<3000)return;infoT=now;
+ const acc=fix.acc<1000?`±${Math.round(fix.acc*3.28)} ft`:`±${(fix.acc/1609).toFixed(1)} mi`;
+ const lands=landAt(fix.ll),ns=nearestSection(fix.ll);
+ const on=lands==null?"":lands.length?`On ${[...new Set(lands.map(i=>D.lands[i][1]))].map(esc).join(", ")}`:"Not on mapped public land";
+ $("gpsinfo").innerHTML=`${acc}${on?`<br>${on}`:""}${ns?`<br><button type="button" id="nearbtn" class="linkish" style="font:inherit;color:var(--acc);background:none;border:0;padding:4px 0;cursor:pointer;text-align:right">Nearest: ${esc(ns.r.name)}, ${fmtMi(ns.n.d)}</button>`:""}`;
+ if(ns)$("nearbtn").onclick=()=>{follow=false;locState("free");select(ns.r.i,true,L.latLng(ns.n.ll))};
+}
+function gpsErr(e){
+ const msg=e.code===1?"Location is blocked. Allow location for this app in your phone's settings.":e.code===3?"Still looking for a GPS fix…":"Can't get a GPS fix here yet.";
+ $("gpsinfo").textContent=msg;if(e.code===1)stopGPS(true);
+}
+function onFix(p){
+ const first=!fix;fix={ll:[p.coords.latitude,p.coords.longitude],acc:p.coords.accuracy,t:p.timestamp};
+ meM.setLatLng(fix.ll).addTo(map);meC.setLatLng(fix.ll).setRadius(fix.acc).addTo(map);
+ if(first){locState("on");follow=true;map.setView(fix.ll,Math.max(map.getZoom(),13))}
+ else if(follow)map.panTo(fix.ll,{animate:true});
+ gpsInfo(first);
+}
+function startGPS(){
+ if(!("geolocation" in navigator)||!window.isSecureContext){$("gpsinfo").textContent="GPS needs the app to be opened from its https address.";return}
+ locState("wait");$("gpsinfo").textContent="Looking for GPS… outdoors works best.";
+ watchId=navigator.geolocation.watchPosition(onFix,gpsErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+}
+function stopGPS(keepMsg){
+ if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;fix=null;follow=false;
+ map.removeLayer(meM);map.removeLayer(meC);locState("off");if(!keepMsg)$("gpsinfo").textContent="";
+}
+$("locbtn").onclick=()=>{const s=$("locbtn").dataset.s;
+ if(s==="off")startGPS();else if(s==="free"&&fix){follow=true;locState("on");map.setView(fix.ll,Math.max(map.getZoom(),13))}else stopGPS()};
+map.on("dragstart",()=>{if(follow){follow=false;locState("free")}});
+map.on("popupopen",()=>$("gpsinfo").hidden=true);map.on("popupclose",()=>$("gpsinfo").hidden=false);
+L.DomEvent.disableClickPropagation($("gps"));
+$("gpshome").onclick=()=>{
+ setPicking(false);
+ const use=ll=>{st.home={zip:"",gps:1,ll:[Math.round(ll[0]*1e4)/1e4,Math.round(ll[1]*1e4)/1e4]};$("zipmsg").textContent="";sortK="dist";sortDir=1;setDistances();apply();if(st.rad<300)map.fitBounds(ring.getBounds(),{padding:[10,10]})};
+ if(fix&&Date.now()-fix.t<60000)return use(fix.ll);
+ if(!("geolocation" in navigator)||!window.isSecureContext){$("zipmsg").textContent="GPS needs the app's https address.";return}
+ $("zipmsg").textContent="Getting your GPS position…";
+ navigator.geolocation.getCurrentPosition(p=>use([p.coords.latitude,p.coords.longitude]),e=>{$("zipmsg").textContent=e.code===1?"Location is blocked in your phone's settings.":"Couldn't get a GPS fix. Try again outdoors."},{enableHighAccuracy:true,timeout:30000,maximumAge:60000});
+};
+
+/* ---- offline saving + install ---- */
+if("serviceWorker" in navigator&&window.isSecureContext){
+ $("offl").textContent="Saving for offline use…";
+ navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{
+  $("offl").textContent="✓ Saved: works without signal";$("offl").className="ok";
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+ }).catch(e=>{$("offl").textContent="Offline saving unavailable: "+e.message});
+}else $("offl").textContent="Offline saving needs the app's https address";
+{
+ const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+ let dismissed=false;try{dismissed=localStorage.getItem("troutInst")==="1"}catch(e){}
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+ const bar=document.createElement("div");bar.id="inst";bar.hidden=true;document.body.appendChild(bar);
+ const close=()=>{bar.hidden=true;try{localStorage.setItem("troutInst","1")}catch(e){}};
+ if(!standalone&&!dismissed){
+  if(ios){bar.innerHTML=`<p>Install: tap <b>Share</b> then <b>Add to Home Screen</b>. Open it once with signal so it saves.</p><button type="button" class="x">OK</button>`;bar.hidden=false}
+  addEventListener("beforeinstallprompt",ev=>{ev.preventDefault();bar.innerHTML=`<p>Install PA Trout on this phone for use without signal.</p><button type="button" class="go">Install</button><button type="button" class="x">Not now</button>`;bar.hidden=false;
+   bar.querySelector(".go").onclick=()=>{ev.prompt();close()};bar.querySelector(".x").onclick=close});
+  bar.addEventListener("click",e=>{if(e.target.matches(".x"))close()});
+ }
+}
+
+/* ---- header spots (brook trout) ---- */
+function drawSpots(){
+ const cv=$("spots"),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+ const d=window.devicePixelRatio||1;cv.width=Math.round(w*d);cv.height=Math.round(h*d);
+ const c=cv.getContext("2d");c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);
+ let s=11;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+ const small=h<90,sc=small?.7:1,minD=small?13:17,pts=[];
+ for(let i=0,n=Math.min(1600,w*h/40);i<n;i++){const x=rnd()*w,y=rnd()*h;if(pts.every(p=>Math.hypot(p[0]-x,p[1]-y)>minD))pts.push([x,y])}
+ for(const [x,y] of pts){
+  if(rnd()<.26){const r=(3+rnd()*1.2)*sc;c.fillStyle="#3d93dd";c.beginPath();c.arc(x,y,r*2.15,0,6.283);c.fill();c.fillStyle="#d8202a";c.beginPath();c.arc(x,y,r,0,6.283);c.fill()}
+  else{c.fillStyle="#d9a21f";c.beginPath();c.ellipse(x,y,(3+rnd()*1.6)*sc,(2.2+rnd()*1.4)*sc,rnd()*3.14,0,6.283);c.fill()}
+ }
+}
+const spotsRO=new ResizeObserver(drawSpots);spotsRO.observe($("top"));
+
+/* ---- legend toggle ---- */
+const setLeg=c=>{$("legend").classList.toggle("col",c);$("legbtn").setAttribute("aria-expanded",!c)};
+{let saved=null;try{saved=localStorage.getItem("troutLeg")}catch(e){}setLeg(saved===null?matchMedia("(max-width: 600px)").matches:saved==="1")}
+$("legbtn").onclick=()=>{const c=!$("legend").classList.contains("col");setLeg(c);try{localStorage.setItem("troutLeg",c?"1":"0")}catch(e){}};
+
+/* ---- controls ---- */
+const setCol=c=>{document.body.classList.toggle("col",c);$("hide").textContent=c?"Show controls":"Hide controls";$("hide").setAttribute("aria-expanded",!c);setTimeout(()=>map.invalidateSize(),50)};
+try{setCol(localStorage.getItem("troutCol")==="1")}catch(e){}
+$("hide").onclick=()=>{const c=!document.body.classList.contains("col");setCol(c);try{localStorage.setItem("troutCol",c?"1":"0")}catch(e){}};
+$("color").value=st.color;$("rad").value=st.rad;$("landsOn").checked=st.lands;
+$("color").onchange=e=>{st.color=e.target.value;apply()};
+$("rad").oninput=e=>{st.rad=+e.target.value;$("radv").textContent=st.rad<300?`Within ${st.rad} miles`:"Within: all of PA";ring.setRadius(st.rad*1609.34)};
+$("rad").onchange=e=>{st.rad=+e.target.value;apply();if(st.home&&st.rad<300)map.fitBounds(ring.getBounds(),{padding:[10,10]})};
+let qt;$("q").oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=e.target.value.trim();apply()},250)};
+$("regf").innerHTML+=RGROUP.map(g=>`<option>${g[0]}</option>`).join("");$("regf").value=st.reg;
+$("regf").onchange=e=>{st.reg=e.target.value;apply()};
+$("view").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.view=b.dataset.v;apply()};
+$("landsOn").onchange=e=>{st.lands=e.target.checked;save();showLands()};
+$("zipf").onsubmit=async e=>{
+ e.preventDefault();setPicking(false);const z=$("zip").value.trim();
+ if(!/^\d{5}$/.test(z)){$("zipmsg").textContent="Enter a 5-digit ZIP code.";return}
+ if(!ZIPS){$("zipmsg").textContent="Loading ZIP codes…";ZIPS=await getJSON("zips.json")}
+ const ll=ZIPS[z];if(!ll){$("zipmsg").textContent="ZIP not found (PA and neighbouring areas only).";return}
+ $("zipmsg").textContent="";st.home={zip:z,ll};sortK="dist";sortDir=1;setDistances();apply();
+ if(st.rad<300)map.fitBounds(ring.getBounds(),{padding:[10,10]});
+};
+let picking=false;
+function setPicking(on){picking=on;$("map").classList.toggle("picking",on);$("pick").setAttribute("aria-pressed",on);$("pick").textContent=on?"Cancel":"Pick on map";
+ $("zipmsg").textContent=on?"Click or tap the map where home should be.":"";$("status").textContent=on?"Tap the map where home should be":`${shown.length.toLocaleString()} sections shown`;$("status").style.cssText=on?"background:var(--acc);color:#1d0f06;border-color:var(--acc);font-weight:600":"";if(on){map.closePopup();$("mapbox").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"})}}
+function setHomeAt(ll){setPicking(false);st.home={zip:"",ll:[Math.round(ll.lat*1e4)/1e4,Math.round(ll.lng*1e4)/1e4]};sortK="dist";sortDir=1;setDistances();apply();if(st.rad<300)map.fitBounds(ring.getBounds(),{padding:[10,10]})}
+$("pick").onclick=()=>setPicking(!picking);
+map.on("click",e=>{if(picking)setHomeAt(e.latlng)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&picking)setPicking(false)});
+$("zipclr").onclick=()=>{setPicking(false);st.home=null;sortK="name";sortDir=1;$("zipmsg").textContent="";setDistances();apply();map.fitBounds(PA)};
+function chips(el,items,set){
+ $(el).innerHTML=items.map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${set.has(v)}">${esc(t)}</button>`).join("");
+ $(el).onclick=e=>{const b=e.target.closest("button");if(!b)return;const v=isNaN(b.dataset.v)?b.dataset.v:+b.dataset.v;set.has(v)?set.delete(v):set.add(v);b.setAttribute("aria-pressed",set.has(v));apply()};
+}
+
+/* ---- load ---- */
+(async()=>{
+ try{
+  const base=await getJSON("base.json","base map");
+  const cl=[],rv=[];
+  for(const f of base){
+   if(f.t==="c")cl.push(L.polygon(f.p.map(p=>p.map(r=>r.map(([x,y])=>[y,x]))),{className:"county",interactive:false,renderer:baseR,pane:"base"}));
+   if(f.t==="r")rv.push(L.polyline(f.l.map(([x,y])=>[y,x]),{className:"river",interactive:false,renderer:baseR,pane:"base"}));
+   if(f.t==="p")L.tooltip({permanent:true,direction:"center",className:"town",interactive:false}).setLatLng([f.y,f.x]).setContent(esc(f.n)).addTo(map);
+  }
+  L.layerGroup(cl).addTo(map);L.layerGroup(rv).addTo(map);
+  D=await getJSON("data.json","stream data");
+  R=D.rows.map((a,i)=>{const r={i};D.fields.forEach((f,k)=>r[f]=a[k]);r.name=r.name||"Unnamed stream";return r});
+  R.forEach(r=>{const m=new Pie([r.lat,r.lon],{renderer:cv,radius:6,cols:[NONE],alpha:1});m.on("click",e=>{L.DomEvent.stop(e);if(picking)return setHomeAt(e.latlng);select(r.i,false)});markers.push(m)});
+  chips("dchips",D.desig.map(d=>[d,d]),st.des);
+  chips("schips",SPC.map((s,i)=>[i,s[0]]),st.sp);
+  $("load").textContent="";
+  if(st.home)sortK="dist";
+  setDistances();apply();
+  if(st.home&&st.rad<300)map.fitBounds(ring.getBounds(),{padding:[10,10]});
+  showLands();ensureLines();
+ }catch(e){$("load").textContent="Could not load the stream data: "+e.message}
+})();
+}
+</script>
+</body>
+</html>
