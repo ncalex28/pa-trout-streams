@@ -107,13 +107,15 @@ td small{color:var(--mute);display:block;font-size:13px}
 .notes{color:var(--mute);font-size:14px;max-width:90ch}
 .notes li{margin:4px 0}
 #load{font-size:15px;color:#ffb48a}#load:empty{display:none}
+#getapp{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;border:1px solid #5fa86a;color:#b9e2bf;margin-top:6px;text-decoration:none}
+#getapp:hover{background:#1b413a}
 </style>
 </head>
 <body>
 <div id="top"><canvas id="spots" aria-hidden="true"></canvas>
 <header class="band"><div class="wrap">
 <div class="hbar"><h1>Pennsylvania trout streams</h1><button id="hide" type="button" aria-expanded="true" aria-controls="ctl">Hide controls</button></div>
-<p id="intro">Every Fish &amp; Boat Commission trout section in the state, with the public land it runs through. Markers are split in thirds: <b>brook</b>, <b>rainbow</b> and <b>brown</b> trout where wild populations are recorded. Enter your ZIP code or pick a spot on the map to measure distance from home. </p><p id="load"></p>
+<p id="intro">Every Fish &amp; Boat Commission trout section in the state, with the public land it runs through. Markers are split in thirds: <b>brook</b>, <b>rainbow</b> and <b>brown</b> trout where wild populations are recorded. Enter your ZIP code or pick a spot on the map to measure distance from home. </p><a id="getapp" href="app/">Get the offline app</a><p id="load"></p>
 </div></header>
 <div id="ctl">
  <form class="grp" id="zipf">Home: ZIP code or map

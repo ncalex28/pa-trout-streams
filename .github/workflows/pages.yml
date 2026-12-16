@@ -29,7 +29,13 @@ jobs:
         run: |
           mkdir _site
           cp -r map/. _site/
-          if [ -d app ]; then cp -r app _site/app; fi
+          if [ -d app ]; then
+            cp -r app _site/app
+            # The app always ships the map's current data...
+            cp map/*.json _site/app/
+            # ...and a new cache version, so installed phones fetch it next time they have signal
+            sed -i "s/^const VERSION = .*/const VERSION = \"trout-${GITHUB_SHA::7}\";/" _site/app/sw.js
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
