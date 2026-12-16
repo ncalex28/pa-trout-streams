@@ -3,7 +3,7 @@ name: Deploy map to GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ["map/**", ".github/workflows/pages.yml"]
+    paths: ["map/**", "app/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -24,8 +24,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # The map stays at the site root; the offline phone app is served at /app/
+      - name: Assemble site
+        run: |
+          mkdir _site
+          cp -r map/. _site/
+          if [ -d app ]; then cp -r app _site/app; fi
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: map
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
